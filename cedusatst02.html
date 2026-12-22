@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>어휘끝 고교기본 문장제 시험</title>
+    <style>
+        :root { --main-purple: #5c5cf4; --bg-gray: #f0f2f5; --error-red: #ff4d4d; --success-green: #2ecc71; }
+        body { font-family: 'Apple SD Gothic Neo', sans-serif; background-color: var(--bg-gray); margin: 0; display: flex; justify-content: center; padding: 20px; }
+        .container { background: white; width: 100%; max-width: 500px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); padding: 30px; box-sizing: border-box; text-align: center; }
+        
+        .btn { width: 100%; border: none; border-radius: 12px; padding: 16px; font-size: 16px; font-weight: 700; cursor: pointer; color: white; margin-bottom: 12px; transition: 0.2s; }
+        .btn-purple { background-color: var(--main-purple); }
+        .btn-gray { background-color: #636e72; }
+
+        .screen { display: none; } .active { display: block; }
+        
+        input[type="text"] { width: 100%; padding: 15px; border: 2px solid #e0e0e0; border-radius: 12px; font-size: 17px; box-sizing: border-box; outline: none; }
+
+        .header { display: flex; justify-content: space-between; font-weight: 800; margin-bottom: 25px; font-size: 18px; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; }
+        .card { background: #f8f9fa; border-radius: 18px; padding: 30px; margin-bottom: 25px; line-height: 1.6; text-align: left; }
+        .en { font-size: 20px; margin-bottom: 12px; color: #2d3436; font-weight: 500; }
+        .ko-hint { font-size: 16px; color: var(--main-purple); font-weight: 600; }
+        .blank { color: var(--main-purple); font-weight: 800; text-decoration: underline; }
+
+        .wrong-list { max-height: 350px; overflow-y: auto; text-align: left; border: 1px solid #eee; padding: 15px; border-radius: 12px; margin-bottom: 25px; background: #fff; }
+        .wrong-item { border-bottom: 1px solid #f0f0f0; padding: 15px 0; font-size: 14px; }
+        .correct-ans { color: #0984e3; font-weight: 700; }
+        .wrong-ans { color: var(--error-red); font-weight: 700; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="quiz-screen" class="screen">
+        <div class="header">
+            <span id="unit-name">Quiz</span>
+            <span id="progress">0 / 0</span>
+        </div>
+        <div class="card">
+            <div class="en" id="en-text"></div>
+            <div class="ko-hint" id="ko-text"></div>
+        </div>
+        <input type="text" id="user-input" placeholder="정답을 입력하세요..." autocomplete="off">
+        <button class="btn btn-purple" style="margin-top:10px;" onclick="handleNext()">제출</button>
+    </div>
+
+    <div id="result-screen" class="screen">
+        <h2 style="font-size:24px; font-weight:800; margin-top:0;">퀴즈 결과</h2>
+        <div id="res-student" style="font-weight:700; font-size:18px; margin-bottom:10px;"></div>
+        <div id="final-score" style="color:var(--main-purple); font-weight:800; font-size:20px; margin-bottom:25px;"></div>
+        <div style="text-align:left; font-weight:800; margin-bottom:10px;">틀린 문제 내역</div>
+        <div class="wrong-list" id="wrong-list"></div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+            <button class="btn btn-purple" onclick="downloadResult()">결과 저장</button>
+            <button class="btn btn-gray" onclick="location.href='cedusatst.html'">돌아가기</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* 데이터부: AI Studio 생성 데이터 삽입 */
+    const quizData = { "어휘끝 고교기본": [
+    { "sentence": "She finally attained her goal of becoming a doctor.", "ko": "그녀는 마침내 의사가 되려는 자신의 목표를 성취했다.", "word": "attained" },
+    { "sentence": "Most of these trees attain a height of 20 meters.", "ko": "이 나무들의 대부분은 20미터의 높이에 이른다.", "word": "attain" },
+    { "sentence": "The dog was abandoned by its owners on the street.", "ko": "그 개는 거리에서 주인들에 의해 유기되었다.", "word": "abandoned" },
+    { "sentence": "The government decided to abandon the project due to lack of funds.", "ko": "정부는 자금 부족으로 인해 그 프로젝트를 포기하기로 결정했다.", "word": "abandon" },
+    { "sentence": "The new software will facilitate the editing process.", "ko": "새로운 소프트웨어는 편집 과정을 용이하게 해줄 것이다.", "word": "facilitate" },
+    { "sentence": "Every investment carries inherent risks that cannot be ignored.", "ko": "모든 투자에는 무시할 수 없는 내재하는 위험이 따른다.", "word": "inherent" },
+    { "sentence": "The final costs should not exceed the original budget.", "ko": "최종 비용은 원래 예산을 초과해서는 안 된다.", "word": "exceed" },
+    { "sentence": "The explorers struggled through the dense jungle.", "ko": "탐험가들은 빽빽한 정글을 뚫고 지나가느라 고군분투했다.", "word": "dense" },
+    { "sentence": "The city was covered in a dense fog this morning.", "ko": "오늘 아침 도시는 짙은 안개로 덮여 있었다.", "word": "dense" },
+    { "sentence": "Hong Kong is one of the most dense areas in the world.", "ko": "홍콩은 세계에서 가장 인구가 밀집한 지역 중 하나이다.", "word": "dense" },
+    { "sentence": "It was a seemingly simple question, but it was hard to answer.", "ko": "그것은 겉보기에는 간단한 질문이었으나 답하기 어려웠다.", "word": "seemingly" },
+    { "sentence": "Constant noise can interfere with your quality of sleep.", "ko": "끊임없는 소음은 당신의 수면의 질을 방해할 수 있다.", "word": "interfere" },
+    { "sentence": "Parents should not interfere in their children's private lives.", "ko": "부모는 자녀의 사생활에 간섭해서는 안 된다.", "word": "interfere" },
+    { "sentence": "You can substitute honey for sugar in this cake recipe.", "ko": "이 케이크 조리법에서 설탕 대신 꿀을 대체하여 사용할 수 있다.", "word": "substitute" },
+    { "sentence": "Tofu is often used as a meat substitute for vegetarians.", "ko": "두부는 종종 채식주의자들에게 고기 대용품으로 사용된다.", "word": "substitute" },
+    { "sentence": "The goal of the program is to eliminate poverty in the region.", "ko": "그 프로그램의 목표는 지역의 빈곤을 제거하는 것이다.", "word": "eliminate" },
+    { "sentence": "Tonight's match is between Brazil versus Argentina.", "ko": "오늘 밤 경기는 브라질 대 아르헨티나의 경기이다.", "word": "versus" },
+    { "sentence": "The teacher will assign homework to every student tomorrow.", "ko": "선생님은 내일 모든 학생에게 숙제를 배정할 것이다.", "word": "assign" },
+    { "sentence": "The company decided to assign him to the overseas branch.", "ko": "회사는 그를 해외 지점에 배치하기로 결정했다.", "word": "assign" },
+    { "sentence": "The principal asked all students to assemble in the main hall.", "ko": "교장 선생님은 모든 학생에게 중앙 강당에 모이라고 요청했다.", "word": "assemble" },
+    { "sentence": "It took me three hours to assemble the new bookshelf.", "ko": "새 책장을 조립하는 데 세 시간이 걸렸다.", "word": "assemble" },
+    { "sentence": "Minority groups are often marginalized in modern society.", "ko": "소수 집단은 현대 사회에서 종종 소외된다.", "word": "marginalized" },
+    { "sentence": "The incident could trigger a major conflict between the two nations.", "ko": "그 사건은 두 국가 간의 중대한 갈등을 촉발시킬 수 있다.", "word": "trigger" },
+    { "sentence": "The loss of his job was the trigger for his long depression.", "ko": "실직이 그의 긴 우울증의 계기가 되었다.", "word": "trigger" },
+    { "sentence": "He slowly pulled the trigger of the gun.", "ko": "그는 천천히 총의 방아쇠를 당겼다.", "word": "trigger" },
+    { "sentence": "I spent the whole afternoon browsing in the local library.", "ko": "나는 지역 도서관을 둘러보며 오후 내내 시간을 보냈다.", "word": "browsing" },
+    { "sentence": "Neural plasticity allows the brain to change and adapt.", "ko": "신경 가소성은 뇌가 변화하고 적응할 수 있게 해준다.", "word": "plasticity" },
+    { "sentence": "The price of the product has remained static for several years.", "ko": "그 제품의 가격은 몇 년 동안 고정된 상태를 유지해 왔다.", "word": "static" },
+    { "sentence": "The movie uses a static image to create a feeling of peace.", "ko": "그 영화는 평화로운 느낌을 주기 위해 정지된 이미지를 사용한다.", "word": "static" },
+    { "sentence": "There is too much static on this radio channel.", "ko": "이 라디오 채널에는 잡음이 너무 많다.", "word": "static" },
+    { "sentence": "The police are determined to fight against vice in the city.", "ko": "경찰은 도시의 악(악덕)에 맞서 싸우기로 결심했다.", "word": "vice" },
+    { "sentence": "He was recently appointed as the vice president of the firm.", "ko": "그는 최근 그 회사의 부사장으로 임명되었다.", "word": "vice" },
+    { "sentence": "You need to exert more effort to achieve your goals.", "ko": "목표를 달성하려면 더 많은 노력을 기울여야 한다.", "word": "exert" },
+    { "sentence": "Large corporations exert a great influence over the economy.", "ko": "대기업들은 경제에 큰 영향력을 행사한다.", "word": "exert" },
+    { "sentence": "The bright curtains have faded significantly in the sunlight.", "ko": "밝은 색의 커튼이 햇빛에 상당히 색이 바랬다.", "word": "faded" },
+    { "sentence": "The sound of the music began to fade as we walked away.", "ko": "우리가 멀어지자 음악 소리가 서서히 사라지기 시작했다.", "word": "fade" },
+    { "sentence": "Gas is leaking from the stove in the kitchen.", "ko": "주방의 가스레인지에서 가스가 새고 있다.", "word": "leaking" },
+    { "sentence": "The official was accused of leaking secrets to the media.", "ko": "그 관리는 언론에 비밀을 누설했다는 혐의를 받았다.", "word": "leaking" },
+    { "sentence": "This research is outside my domain of expertise.", "ko": "이 연구는 내 전문 지식 영역 밖의 일이다.", "word": "domain" },
+    { "sentence": "He tried to conceal his anger behind a polite smile.", "ko": "그는 정중한 미소 뒤로 자신의 분노를 감추려 애썼다.", "word": "conceal" },
+    { "sentence": "Massive pillars sustain the entire weight of the roof.", "ko": "거대한 기둥들이 지붕의 전체 무게를 지탱한다.", "word": "sustain" },
+    { "sentence": "The country is trying to sustain its economic growth rate.", "ko": "그 나라는 경제 성장률을 유지하려고 노력 중이다.", "word": "sustain" },
+    { "sentence": "Biologists classify animals according to their physical features.", "ko": "생물학자들은 신체적 특징에 따라 동물들을 분류한다.", "word": "classify" },
+    { "sentence": "I can assure you that everything will be fine.", "ko": "모든 것이 잘될 것이라고 내가 당신에게 장담할 수 있다.", "word": "assure" },
+    { "sentence": "She looked in the mirror to assure herself of her appearance.", "ko": "그녀는 자신의 외모를 확인(확신)하기 위해 거울을 보았다.", "word": "assure" },
+    { "sentence": "The teacher worked to foster a love of reading in her students.", "ko": "선생님은 학생들에게 독서에 대한 사랑을 발전시키기 위해 노력했다.", "word": "foster" },
+    { "sentence": "They have decided to foster a child who needs a home.", "ko": "그들은 집이 필요한 아이를 기르기로(위탁 양육하기로) 결정했다.", "word": "foster" },
+    { "sentence": "Smoking can cause permanent damage to your lungs.", "ko": "흡연은 폐에 영구적인 손상을 입힐 수 있다.", "word": "permanent" },
+    { "sentence": "The mistake in the surgery proved fatal for the patient.", "ko": "수술 중의 실수가 환자에게 치명적이었음이 드러났다.", "word": "fatal" },
+    { "sentence": "It's important to retain our traditional values in a changing world.", "ko": "변화하는 세상에서 우리의 전통적인 가치를 유지하는 것은 중요하다.", "word": "retain" },
+    { "sentence": "It is difficult for older people to keep up with new technology.", "ko": "나이 든 사람들이 새로운 기술을 따라잡는 것은 어렵다.", "word": "keep up with" },
+    { "sentence": "You should read the news every day to keep up with current events.", "ko": "시사 문제를 알기 위해 매일 뉴스를 읽어야 한다.", "word": "keep up with" },
+    { "sentence": "We still keep up with each other even after graduation.", "ko": "우리는 졸업 후에도 여전히 서로 연락하고 지낸다.", "word": "keep up with" },
+    { "sentence": "If you don't know the word, look up its meaning in a dictionary.", "ko": "단어를 모른다면 사전에서 그 뜻을 찾아보아라.", "word": "look up" },
+    { "sentence": "I plan to look up my old friends when I visit London.", "ko": "런던을 방문할 때 옛 친구들을 방문할 계획이다.", "word": "look up" },
+    { "sentence": "Small businesses make up the majority of the economy.", "ko": "소규모 기업들이 경제의 대다수를 차지한다.", "word": "make up" },
+    { "sentence": "He had to make up a story to explain why he was late.", "ko": "그는 왜 늦었는지 설명하기 위해 이야기를 지어내야 했다.", "word": "make up" },
+    { "sentence": "They had an argument but they quickly made up.", "ko": "그들은 논쟁을 벌였지만 금방 화해했다.", "word": "made up" },
+    { "sentence": "I'll work extra hours to make up for the time I missed.", "ko": "내가 놓친 시간을 보충하기 위해 추가 근무를 할 것이다.", "word": "make up for" },
+    { "sentence": "My father will pick up me from the station at midnight.", "ko": "아버지가 자정에 역으로 나를 데리러 오실 것이다.", "word": "pick up" },
+    { "sentence": "Business usually begins to pick up in the spring.", "ko": "사업은 대개 봄에 개선되기 시작한다.", "word": "pick up" },
+    { "sentence": "He managed to pick up a few words of Italian during his trip.", "ko": "그는 여행 중에 이탈리아어 단어 몇 개를 들어서 익혔다.", "word": "pick up" },
+    { "sentence": "I cannot put up with his rude behavior any longer.", "ko": "나는 그의 무례한 행동을 더 이상 참을 수 없다.", "word": "put up with" },
+    { "sentence": "They helped me set up the tent in the dark.", "ko": "그들은 어둠 속에서 내가 텐트를 설치하는 것을 도와주었다.", "word": "set up" },
+    { "sentence": "We need to set up a meeting to discuss the new project.", "ko": "새 프로젝트를 논의하기 위해 회의를 준비해야 한다.", "word": "set up" },
+    { "sentence": "She saved enough money to set up her own flower shop.", "ko": "그녀는 자신의 꽃집을 시작하기 위해 충분한 돈을 모았다.", "word": "set up" },
+    { "sentence": "The new sofa takes up far too much space in the living room.", "ko": "새 소파가 거실 공간을 너무 많이 차지한다.", "word": "takes up" },
+    { "sentence": "He decided to take up tennis as a new hobby.", "ko": "그는 새로운 취미로 테니스를 시작하기로 결정했다.", "word": "take up" },
+    { "sentence": "Could you turn up the volume? I can't hear the TV.", "ko": "소리를 좀 높여 주시겠어요? TV 소리가 안 들려요.", "word": "turn up" },
+    { "sentence": "I invited twenty people, but only ten turned up.", "ko": "나는 20명을 초대했지만 10명만 나타났다.", "word": "turned up" }
+] };
+
+    let currentSet = []; let idx = 0; let results = []; let studentName = "";
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    window.onload = function() {
+        studentName = window.prompt("학생 이름을 입력하세요.", "");
+        if (!studentName || !studentName.trim()) {
+            document.querySelector('.container').innerHTML = '<h1>시험이 취소되었습니다. 새로고침 후 다시 시도하세요.</h1>';
+            return;
+        }
+        studentName = studentName.trim();
+        
+        const unitKey = Object.keys(quizData)[0];
+        if (!unitKey || !quizData[unitKey] || quizData[unitKey].length === 0) {
+            document.querySelector('.container').innerHTML = '<h1>퀴즈 데이터를 불러올 수 없습니다.</h1>';
+            return;
+        }
+
+        let allQuestions = quizData[unitKey];
+        currentSet = shuffle([...allQuestions]).slice(0, 40);
+        
+        if (currentSet.length === 0) {
+            document.querySelector('.container').innerHTML = '<h1>문제가 없습니다.</h1>';
+            return;
+        }
+        
+        idx = 0;
+        results = [];
+        document.getElementById('quiz-screen').classList.add('active');
+        document.getElementById('unit-name').textContent = unitKey;
+        showQ();
+    };
+
+    function showQ() {
+        if (idx >= currentSet.length) {
+            showResult();
+            return;
+        }
+        const q = currentSet[idx];
+        const blank = q.word[0] + "_".repeat(q.word.length - 1);
+        const regex = new RegExp("\\b" + q.word + "\\b", "gi");
+        document.getElementById('en-text').innerHTML = q.sentence.replace(regex, `<span class="blank">${blank}</span>`);
+        document.getElementById('ko-text').textContent = q.ko;
+        document.getElementById('progress').textContent = (idx + 1) + " / " + currentSet.length;
+        document.getElementById('user-input').value = "";
+        document.getElementById('user-input').focus();
+    }
+
+    function handleNext() {
+        const userAns = document.getElementById('user-input').value.trim().toLowerCase();
+        if (!userAns) return; 
+        const correctAns = currentSet[idx].word.toLowerCase();
+        results.push({ q: currentSet[idx], user: userAns, isCorrect: userAns === correctAns });
+        idx++;
+        if (idx < currentSet.length) {
+            showQ();
+        } else {
+            showResult();
+        }
+    }
+    
+    document.getElementById('user-input').addEventListener('keydown', function(event) {
+        if (event.key === 'Enter') {
+            handleNext();
+        }
+    });
+
+    function showResult() {
+        document.getElementById('quiz-screen').classList.remove('active');
+        document.getElementById('result-screen').classList.add('active');
+        const correctCount = results.filter(r => r.isCorrect).length;
+        document.getElementById('res-student').textContent = studentName + " 학생";
+        document.getElementById('final-score').textContent = `총 ${results.length}문제 중 ${correctCount}문제 정답`;
+        
+        const listHtml = results.filter(r => !r.isCorrect).map(r => `
+            <div class="wrong-item">
+                <div style="margin-bottom:5px;">${r.q.sentence.replace(new RegExp(r.q.word, 'gi'), `<b>${r.q.word}</b>`)}</div>
+                <div style="font-size:12px; color:blue;">정답: <b class="correct-ans">${r.q.word}</b> | 입력: <b class="wrong-ans">${r.user || '미입력'}</b></div>
+            </div>
+        `).join('');
+        document.getElementById('wrong-list').innerHTML = listHtml || "<div style='padding:20px; color:var(--success-green); font-weight:bold;'>만점입니다!</div>";
+    }
+
+    function downloadResult() {
+        const correctCount = results.filter(r => r.isCorrect).length;
+        const unitName = document.getElementById('unit-name').textContent;
+        let content = `학생명 : ${studentName}\n유닛명 : ${unitName}\n점  수 : ${results.length} 중 ${correctCount}\n\n[오답 기록]\n`;
+        results.filter(r => !r.isCorrect).forEach((r, i) => {
+            content += `${i+1}. 정답: ${r.q.word}, 내 입력: ${r.user}\n   문장: ${r.q.sentence}\n\n`;
+        });
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = `결과_${studentName}_${unitName}.txt`;
+        a.click();
+    }
+</script>
+</body>
+</html>
