@@ -177,7 +177,7 @@ function blankHtml(q) {
     return esc(q.sentence).replace(MARK, (_, w) => `<span class="blank">` + w.split("|")[0].split(" ").map(x => {
         const n = first ? (q.show || 1) : 1; first = false;
         return x.slice(0, n) + "_".repeat(SHOW_LENGTH ? x.length - n : 5);
-    }).join("</span> <span class="blank">") + "</span>");
+    }).join("</span> <span class=\"blank\">") + "</span>");
 }
 
 let currentSet = [], idx = 0, results = [], studentName = "", deadline = 0, ticker = null;
