@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>어휘 문장제 시험</title>
+<style>
+:root { --main-purple: #5c5cf4; --bg-gray: #f0f2f5; --error-red: #d63031; --success-green: #1e8449; }
+* { box-sizing: border-box; }
+body { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: var(--bg-gray); color: #2d3436; color-scheme: light; margin: 0; display: flex; justify-content: center; padding: 20px; word-break: keep-all; }
+.container { background: white; width: 100%; max-width: 500px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); padding: 30px; text-align: center; align-self: flex-start; }
+.btn { width: 100%; border: none; border-radius: 12px; padding: 16px; font: inherit; font-weight: 700; cursor: pointer; color: white; margin-top: 10px; }
+.btn-purple { background: var(--main-purple); }
+.btn-gray { background: #636e72; }
+.btn:focus-visible { outline: 3px solid #2d3436; outline-offset: 2px; }
+.screen { display: none; } .active { display: block; }
+h2 { font-size: 24px; font-weight: 800; margin: 0 0 10px; }
+.info { color: #57606f; line-height: 1.6; margin: 0 0 20px; }
+input[type="text"] { width: 100%; padding: 15px; border: 2px solid #e0e0e0; border-radius: 12px; font: inherit; font-size: 17px; outline: none; }
+input[type="text"]:focus { border-color: var(--main-purple); }
+.header { display: flex; justify-content: space-between; gap: 12px; font-weight: 800; margin-bottom: 14px; font-size: 18px; }
+.header span:first-child { text-align: left; }
+.timer { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; font-weight: 800; }
+.track { flex: 1; height: 8px; border-radius: 4px; background: #e6e8ef; overflow: hidden; }
+#timer-bar { height: 100%; width: 100%; background: var(--main-purple); transform-origin: left; }
+#timer-text { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+.timer.low { color: var(--error-red); } .timer.low #timer-bar { background: var(--error-red); }
+.card { background: #f8f9fa; border-radius: 18px; padding: 26px; margin-bottom: 20px; line-height: 1.7; text-align: left; }
+.en { font-size: 20px; margin-bottom: 12px; font-weight: 500; }
+.ko-hint { font-size: 16px; color: var(--main-purple); font-weight: 600; }
+.blank { color: var(--main-purple); font-weight: 800; letter-spacing: 2px; white-space: nowrap; }
+.wrong-list { max-height: 380px; overflow-y: auto; text-align: left; border: 1px solid #e6e8ef; padding: 0 15px; border-radius: 12px; margin-bottom: 12px; }
+.wrong-item { border-bottom: 1px solid #eceef3; padding: 14px 0; font-size: 15px; line-height: 1.6; }
+.wrong-item:last-child { border-bottom: 0; }
+.small { font-size: 14px; color: #57606f; }
+.correct-ans { color: #0769b5; } .wrong-ans { color: var(--error-red); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+    <div id="start-screen" class="screen active">
+        <h2 id="start-title"></h2>
+        <p class="info" id="start-info"></p>
+        <input type="text" id="student" placeholder="학생 이름" aria-label="학생 이름" autocomplete="off">
+        <button class="btn btn-purple" id="start-btn">시험 시작</button>
+    </div>
+
+    <div id="quiz-screen" class="screen">
+        <div class="header"><span id="unit-name"></span><span id="progress"></span></div>
+        <div class="timer" id="timer"><div class="track"><div id="timer-bar"></div></div><span id="timer-text"></span></div>
+        <div class="card">
+            <div class="en" id="en-text"></div>
+            <div class="ko-hint" id="ko-text"></div>
+        </div>
+        <input type="text" id="user-input" placeholder="첫 글자까지 포함해 전체를 쓰세요" aria-label="정답" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button class="btn btn-purple" id="next-btn">제출</button>
+    </div>
+
+    <div id="result-screen" class="screen">
+        <h2>퀴즈 결과</h2>
+        <div id="res-student" style="font-weight:700; font-size:18px; margin-bottom:6px;"></div>
+        <div id="final-score" style="color:var(--main-purple); font-weight:800; font-size:20px; margin-bottom:20px;"></div>
+        <div style="text-align:left; font-weight:800; margin-bottom:10px;">틀린 문제 내역</div>
+        <div class="wrong-list" id="wrong-list"></div>
+        <div class="two">
+            <button class="btn btn-purple" id="save-btn">결과 저장</button>
+            <button class="btn btn-gray" id="back-btn">돌아가기</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ===== DATA START : 이 구간만 교체 ===== */
+const TIME_LIMIT = 30;            // 문제당 제한 시간(초)
+const QUESTION_COUNT = 40;        // 한 번에 출제할 문제 수
+const SHOW_LENGTH = true;         // true: 빈칸 길이 = 글자 수, false: 길이를 숨김
+const BACK_URL = "cedusatst.html"; // '돌아가기' 주소
+const quizData = {
+    "어휘 문장제 시험": [
+        {
+            "word": "rid",
+            "meaning": "없애다, 제거하다",
+            "sentence": "She tried hard to {{rid}} the kitchen of ants yesterday.",
+            "ko": "그녀는 어제 부엌에서 개미들을 없애려고 애썼다.",
+            "forms": [
+                "rid",
+                "rids",
+                "ridding"
+            ]
+        },
+        {
+            "word": "invest",
+            "meaning": "1. 투자하다",
+            "sentence": "My uncle {{invested}} his savings in a small cafe last year.",
+            "ko": "삼촌은 작년에 저축한 돈을 작은 카페에 투자했다.",
+            "forms": [
+                "invest",
+                "invests",
+                "invested",
+                "investing"
+            ]
+        },
+        {
+            "word": "invest",
+            "meaning": "2. (시간, 노력 등을) 쏟다, 들이다",
+            "sentence": "He {{invests}} lots of time in painting these days.",
+            "ko": "그는 요즘 그림 그리는 데 많은 시간을 쏟고 있다.",
+            "forms": [
+                "invest",
+                "invests",
+                "invested",
+                "investing"
+            ]
+        },
+        {
+            "word": "substance",
+            "meaning": "1. 물질",
+            "sentence": "This strange green {{substance}} smells like strong soap.",
+            "ko": "이 이상한 초록색 물질은 강한 비누 냄새가 난다.",
+            "forms": [
+                "substance",
+                "substances"
+            ]
+        },
+        {
+            "word": "substance",
+            "meaning": "2. 본질, 핵심",
+            "sentence": "Her speech had little {{substance}} despite sounding very nice.",
+            "ko": "그녀의 연설은 듣기에는 좋았지만 본질적인 내용이 거의 없었다.",
+            "forms": [
+                "substance",
+                "substances"
+            ]
+        },
+        {
+            "word": "substance",
+            "meaning": "실체",
+            "sentence": "The rumor turned out to have no real {{substance}} at all.",
+            "ko": "그 소문은 전혀 실체가 없는 것으로 드러났다.",
+            "forms": [
+                "substance",
+                "substances"
+            ]
+        },
+        {
+            "word": "spectrum",
+            "meaning": "1. (빛의) 스펙트럼",
+            "sentence": "A glass prism splits sunlight into a rainbow {{spectrum}}.",
+            "ko": "유리 프리즘은 햇빛을 무지개 스펙트럼으로 나눈다.",
+            "forms": [
+                "spectrum",
+                "spectrums",
+                "spectra"
+            ]
+        },
+        {
+            "word": "spectrum",
+            "meaning": "2. (특질, 생각 등의) 범위",
+            "sentence": "The survey covers a wide {{spectrum}} of public opinions.",
+            "ko": "그 설문조사는 폭넓은 대중의 의견을 다룬다.",
+            "forms": [
+                "spectrum",
+                "spectrums",
+                "spectra"
+            ]
+        },
+        {
+            "word": "faith",
+            "meaning": "1. 확신, 신뢰",
+            "sentence": "I still have complete {{faith}} in my best friend.",
+            "ko": "나는 여전히 가장 친한 친구를 완전히 신뢰한다.",
+            "forms": [
+                "faith",
+                "faiths"
+            ]
+        },
+        {
+            "word": "faith",
+            "meaning": "2. 신념, 신앙(심)",
+            "sentence": "Their {{faith}} helped them stay hopeful during hard times.",
+            "ko": "그들의 신앙은 힘든 시기에도 희망을 잃지 않게 도와주었다.",
+            "forms": [
+                "faith",
+                "faiths"
+            ]
+        },
+        {
+            "word": "hence",
+            "meaning": "그러므로, 따라서",
+            "sentence": "It rained heavily all morning; {{hence}}, the picnic was canceled.",
+            "ko": "아침 내내 비가 많이 와서, 그러므로 소풍이 취소되었다.",
+            "forms": [
+                "hence"
+            ]
+        },
+        {
+            "word": "dominate",
+            "meaning": "지배하다",
+            "sentence": "That powerful empire {{dominated}} the region for two centuries.",
+            "ko": "그 강력한 제국은 2세기 동안 그 지역을 지배했다.",
+            "forms": [
+                "dominate",
+                "dominates",
+                "dominated",
+                "dominating"
+            ]
+        },
+        {
+            "word": "dominate",
+            "meaning": "우위를 차지하다",
+            "sentence": "Our school team is {{dominating}} the soccer match right now.",
+            "ko": "우리 학교 팀이 지금 축구 경기에서 우위를 차지하고 있다.",
+            "forms": [
+                "dominate",
+                "dominates",
+                "dominated",
+                "dominating"
+            ]
+        },
+        {
+            "word": "overwhelm",
+            "meaning": "압도하다",
+            "sentence": "The beauty of the Grand Canyon {{overwhelmed}} us last summer.",
+            "ko": "작년 여름 그랜드캐니언의 아름다움은 우리를 압도했다.",
+            "forms": [
+                "overwhelm",
+                "overwhelms",
+                "overwhelmed",
+                "overwhelming"
+            ]
+        },
+        {
+            "word": "overwhelm",
+            "meaning": "제압하다",
+            "sentence": "Too much homework quickly {{overwhelmed}} the tired student yesterday.",
+            "ko": "너무 많은 숙제가 어제 지친 학생을 금세 제압했다.",
+            "forms": [
+                "overwhelm",
+                "overwhelms",
+                "overwhelmed",
+                "overwhelming"
+            ]
+        },
+        {
+            "word": "protest",
+            "meaning": "항의하다, 시위하다",
+            "sentence": "Hundreds of workers {{protested}} outside the factory last Friday.",
+            "ko": "지난 금요일 수백 명의 노동자들이 공장 밖에서 시위했다.",
+            "forms": [
+                "protest",
+                "protests",
+                "protested",
+                "protesting"
+            ]
+        },
+        {
+            "word": "protest",
+            "meaning": "항의, 시위",
+            "sentence": "The peaceful {{protest}} attracted over a thousand local citizens.",
+            "ko": "그 평화로운 시위는 천 명 이상의 지역 시민들을 끌어모았다.",
+            "forms": [
+                "protest",
+                "protests"
+            ]
+        },
+        {
+            "word": "scatter",
+            "meaning": "1. 흩뿌리다",
+            "sentence": "The farmer {{scattered}} seeds across the field this morning.",
+            "ko": "농부는 오늘 아침 밭에 씨앗을 흩뿌렸다.",
+            "forms": [
+                "scatter",
+                "scatters",
+                "scattered",
+                "scattering"
+            ]
+        },
+        {
+            "word": "scatter",
+            "meaning": "2. (뿔뿔이) 흩어지다",
+            "sentence": "The birds suddenly {{scattered}} when the loud siren rang.",
+            "ko": "큰 사이렌 소리가 울리자 새들이 갑자기 뿔뿔이 흩어졌다.",
+            "forms": [
+                "scatter",
+                "scatters",
+                "scattered",
+                "scattering"
+            ]
+        },
+        {
+            "word": "dilemma",
+            "meaning": "딜레마, 궁지",
+            "sentence": "Choosing between two good jobs put her in a {{dilemma}}.",
+            "ko": "두 좋은 일자리 사이에서 선택하는 것이 그녀를 딜레마에 빠뜨렸다.",
+            "forms": [
+                "dilemma",
+                "dilemmas"
+            ]
+        },
+        {
+            "word": "vertical",
+            "meaning": "수직의, 세로의",
+            "sentence": "He drew a straight {{vertical}} line from top to bottom.",
+            "ko": "그는 위에서 아래로 곧은 수직선을 그렸다.",
+            "forms": [
+                "vertical"
+            ]
+        },
+        {
+            "word": "inevitable",
+            "meaning": "불가피한, 피할 수 없는",
+            "sentence": "After so many mistakes, their defeat was completely {{inevitable}}.",
+            "ko": "그렇게 많은 실수를 한 뒤, 그들의 패배는 완전히 불가피했다.",
+            "forms": [
+                "inevitable"
+            ]
+        },
+        {
+            "word": "simultaneously",
+            "meaning": "동시에, 일제히",
+            "sentence": "Both doors opened {{simultaneously}} when the alarm went off.",
+            "ko": "경보가 울리자 두 문이 동시에 열렸다.",
+            "forms": [
+                "simultaneously"
+            ]
+        },
+        {
+            "word": "tremble",
+            "meaning": "(몸을) 떨다, 떨리다",
+            "sentence": "The scared puppy was {{trembling}} under the wooden table.",
+            "ko": "겁에 질린 강아지가 나무 탁자 아래에서 떨고 있었다.",
+            "forms": [
+                "tremble",
+                "trembles",
+                "trembled",
+                "trembling"
+            ]
+        },
+        {
+            "word": "tremble",
+            "meaning": "떨림",
+            "sentence": "I noticed a slight {{tremble}} in his voice during the call.",
+            "ko": "나는 통화 중에 그의 목소리에서 약간의 떨림을 알아차렸다.",
+            "forms": [
+                "tremble",
+                "trembles"
+            ]
+        },
+        {
+            "word": "spare",
+            "meaning": "남는, 여분의",
+            "sentence": "Do you have a {{spare}} pen I can borrow right now?",
+            "ko": "지금 빌릴 수 있는 여분의 펜이 있나요?",
+            "forms": [
+                "spare"
+            ]
+        },
+        {
+            "word": "spare",
+            "meaning": "1. (시간, 돈 등을) 할애하다",
+            "sentence": "Can you {{spare}} five minutes to help me today?",
+            "ko": "오늘 저를 도와주려고 5분만 할애해 주실 수 있나요?",
+            "forms": [
+                "spare",
+                "spares",
+                "spared",
+                "sparing"
+            ]
+        },
+        {
+            "word": "spare",
+            "meaning": "2. (불쾌한 일 등을) 피하게 해주다",
+            "sentence": "Please {{spare}} me the boring details of the argument.",
+            "ko": "그 말다툼의 지루한 세부 사항은 제발 듣지 않게 해 주세요.",
+            "forms": [
+                "spare",
+                "spares",
+                "spared",
+                "sparing"
+            ]
+        },
+        {
+            "word": "temporary",
+            "meaning": "일시적인",
+            "sentence": "This road closure is only {{temporary}} until next Monday.",
+            "ko": "이 도로 통제는 다음 주 월요일까지만 일시적으로 이어진다.",
+            "forms": [
+                "temporary"
+            ]
+        },
+        {
+            "word": "temporary",
+            "meaning": "임시의",
+            "sentence": "She took a {{temporary}} job at the bakery this summer.",
+            "ko": "그녀는 이번 여름에 빵집에서 임시직으로 일했다.",
+            "forms": [
+                "temporary"
+            ]
+        },
+        {
+            "word": "undermine",
+            "meaning": "(자신감, 능력 등을) 약화시키다",
+            "sentence": "Constant criticism {{undermined}} the young player's confidence last season.",
+            "ko": "지속적인 비판이 지난 시즌 어린 선수의 자신감을 약화시켰다.",
+            "forms": [
+                "undermine",
+                "undermines",
+                "undermined",
+                "undermining"
+            ]
+        },
+        {
+            "word": "rub",
+            "meaning": "문지르다, 비비다",
+            "sentence": "He {{rubbed}} his sleepy eyes after waking up early.",
+            "ko": "그는 일찍 일어난 뒤 졸린 눈을 비볐다.",
+            "forms": [
+                "rub",
+                "rubs",
+                "rubbed",
+                "rubbing"
+            ]
+        },
+        {
+            "word": "rub",
+            "meaning": "문지르기",
+            "sentence": "She gave the dusty lamp a quick {{rub}} with a cloth.",
+            "ko": "그녀는 먼지 쌓인 램프를 천으로 재빨리 문질렀다.",
+            "forms": [
+                "rub",
+                "rubs"
+            ]
+        },
+        {
+            "word": "cope",
+            "meaning": "대처하다, 대응하다",
+            "sentence": "She is {{coping}} well with the stress of her new job.",
+            "ko": "그녀는 새 직장의 스트레스에 잘 대처하고 있다.",
+            "forms": [
+                "cope",
+                "copes",
+                "coped",
+                "coping"
+            ]
+        },
+        {
+            "word": "vague",
+            "meaning": "1. 애매모호한",
+            "sentence": "He gave a very {{vague}} answer to avoid the question.",
+            "ko": "그는 질문을 피하기 위해 매우 애매모호한 대답을 했다.",
+            "forms": [
+                "vague",
+                "vaguer",
+                "vaguest"
+            ]
+        },
+        {
+            "word": "vague",
+            "meaning": "2. 희미한",
+            "sentence": "I only saw a {{vague}} shape of the ship in the fog.",
+            "ko": "나는 안개 속에서 배의 희미한 형태만 보았다.",
+            "forms": [
+                "vague",
+                "vaguer",
+                "vaguest"
+            ]
+        },
+        {
+            "word": "vague",
+            "meaning": "막연한",
+            "sentence": "She felt a {{vague}} fear as she walked down the dark alley.",
+            "ko": "그녀는 어두운 골목을 걸으며 막연한 두려움을 느꼈다.",
+            "forms": [
+                "vague",
+                "vaguer",
+                "vaguest"
+            ]
+        },
+        {
+            "word": "dim",
+            "meaning": "1. 어둑한",
+            "sentence": "It is hard to read in this {{dim}} hallway light.",
+            "ko": "이 어둑한 복도 불빛 아래에서는 책을 읽기 어렵다.",
+            "forms": [
+                "dim",
+                "dimmer",
+                "dimmest"
+            ]
+        },
+        {
+            "word": "dim",
+            "meaning": "2. (기억 등이) 흐릿한, 희미한",
+            "sentence": "I have only a {{dim}} memory of that old town.",
+            "ko": "나는 그 옛날 마을에 대한 흐릿한 기억만 있다.",
+            "forms": [
+                "dim",
+                "dimmer",
+                "dimmest"
+            ]
+        },
+        {
+            "word": "blur",
+            "meaning": "흐릿해지다",
+            "sentence": "The road signs {{blurred}} in the heavy rain last night.",
+            "ko": "어젯밤 폭우 속에서 도로 표지판들이 흐릿해졌다.",
+            "forms": [
+                "blur",
+                "blurs",
+                "blurred",
+                "blurring"
+            ]
+        },
+        {
+            "word": "blur",
+            "meaning": "모호하게 만들다",
+            "sentence": "Too much stress {{blurs}} the line between work and rest.",
+            "ko": "지나친 스트레스는 일과 휴식의 경계를 모호하게 만든다.",
+            "forms": [
+                "blur",
+                "blurs",
+                "blurred",
+                "blurring"
+            ]
+        },
+        {
+            "word": "posture",
+            "meaning": "자세",
+            "sentence": "Sitting up straight helps improve your {{posture}} at the desk.",
+            "ko": "똑바로 앉는 것은 책상에서의 자세를 개선하는 데 도움이 된다.",
+            "forms": [
+                "posture",
+                "postures"
+            ]
+        },
+        {
+            "word": "posture",
+            "meaning": "태도",
+            "sentence": "The company kept a defensive {{posture}} throughout the debate.",
+            "ko": "그 회사는 논쟁 내내 방어적인 태도를 유지했다.",
+            "forms": [
+                "posture",
+                "postures"
+            ]
+        },
+        {
+            "word": "oval",
+            "meaning": "타원형의, 달걀 모양의",
+            "sentence": "We bought a pretty {{oval}} mirror for the bathroom wall.",
+            "ko": "우리는 욕실 벽에 걸 예쁜 타원형 거울을 샀다.",
+            "forms": [
+                "oval"
+            ]
+        },
+        {
+            "word": "oval",
+            "meaning": "타원형",
+            "sentence": "The teacher drew a neat {{oval}} on the chalkboard.",
+            "ko": "선생님은 칠판에 깔끔한 타원형을 그렸다.",
+            "forms": [
+                "oval",
+                "ovals"
+            ]
+        },
+        {
+            "word": "steep",
+            "meaning": "1. 가파른, 비탈진",
+            "sentence": "Hiking up that {{steep}} mountain trail tired everyone out.",
+            "ko": "저 가파른 등산로를 오르는 것은 모두를 지치게 했다.",
+            "forms": [
+                "steep",
+                "steeper",
+                "steepest"
+            ]
+        },
+        {
+            "word": "steep",
+            "meaning": "2. (증감의 정도가) 급격한",
+            "sentence": "The store saw a {{steep}} drop in sales last winter.",
+            "ko": "그 가게는 지난겨울 매출이 급격히 떨어졌다.",
+            "forms": [
+                "steep",
+                "steeper",
+                "steepest"
+            ]
+        },
+        {
+            "word": "steep",
+            "meaning": "3. 가격이 비싼",
+            "sentence": "That tiny hotel room has a very {{steep}} price.",
+            "ko": "그 작은 호텔 방은 가격이 매우 비싸다.",
+            "forms": [
+                "steep",
+                "steeper",
+                "steepest"
+            ]
+        },
+        {
+            "word": "magnitude",
+            "meaning": "1. 엄청난 규모",
+            "sentence": "Nobody expected the {{magnitude}} of the storm damage.",
+            "ko": "아무도 폭풍 피해의 엄청난 규모를 예상하지 못했다.",
+            "forms": [
+                "magnitude",
+                "magnitudes"
+            ]
+        },
+        {
+            "word": "magnitude",
+            "meaning": "중요성",
+            "sentence": "Leaders must understand the {{magnitude}} of this decision.",
+            "ko": "지도자들은 이 결정의 중요성을 이해해야 한다.",
+            "forms": [
+                "magnitude",
+                "magnitudes"
+            ]
+        },
+        {
+            "word": "magnitude",
+            "meaning": "2. 크기",
+            "sentence": "They measured the {{magnitude}} of the object in the lab.",
+            "ko": "그들은 실험실에서 그 물체의 크기를 측정했다.",
+            "forms": [
+                "magnitude",
+                "magnitudes"
+            ]
+        },
+        {
+            "word": "magnitude",
+            "meaning": "(별의) 광도",
+            "sentence": "Astronomers rated the {{magnitude}} of that bright star.",
+            "ko": "천문학자들은 저 밝은 별의 광도를 평가했다.",
+            "forms": [
+                "magnitude",
+                "magnitudes"
+            ]
+        },
+        {
+            "word": "magnitude",
+            "meaning": "지진 규모",
+            "sentence": "An earthquake of {{magnitude}} 6.5 shook the island yesterday.",
+            "ko": "어제 규모 6.5의 지진이 그 섬을 흔들었다.",
+            "forms": [
+                "magnitude",
+                "magnitudes"
+            ]
+        },
+        {
+            "word": "worthwhile",
+            "meaning": "(~할) 가치가 있는",
+            "sentence": "Learning a new language is always a {{worthwhile}} effort.",
+            "ko": "새로운 언어를 배우는 것은 언제나 가치 있는 노력이다.",
+            "forms": [
+                "worthwhile"
+            ]
+        },
+        {
+            "word": "minimize",
+            "meaning": "최소화하다",
+            "sentence": "Wearing a helmet helps {{minimize}} the risk of injury.",
+            "ko": "헬멧을 쓰는 것은 부상 위험을 최소화하는 데 도움이 된다.",
+            "forms": [
+                "minimize",
+                "minimizes",
+                "minimized",
+                "minimizing"
+            ]
+        },
+        {
+            "word": "minimize",
+            "meaning": "축소하다",
+            "sentence": "He {{minimized}} the problem so his parents would not worry.",
+            "ko": "그는 부모님이 걱정하지 않도록 문제를 축소해서 말했다.",
+            "forms": [
+                "minimize",
+                "minimizes",
+                "minimized",
+                "minimizing"
+            ]
+        },
+        {
+            "word": "integral",
+            "meaning": "필수적인, 없어서는 안 될",
+            "sentence": "Teamwork is an {{integral}} part of winning this game.",
+            "ko": "팀워크는 이 경기에서 이기기 위한 필수적인 요소이다.",
+            "forms": [
+                "integral"
+            ]
+        },
+        {
+            "word": "cease",
+            "meaning": "중지하다, 그만두다",
+            "sentence": "The factory {{ceased}} making those old phones last year.",
+            "ko": "그 공장은 작년에 구형 전화기 생산을 중지했다.",
+            "forms": [
+                "cease",
+                "ceases",
+                "ceased",
+                "ceasing"
+            ]
+        },
+        {
+            "word": "bind",
+            "meaning": "1. 묶다, 매다",
+            "sentence": "She {{bound}} the stack of old letters with a ribbon.",
+            "ko": "그녀는 오래된 편지 더미를 리본으로 묶었다.",
+            "forms": [
+                "bind",
+                "binds",
+                "bound",
+                "binding"
+            ]
+        },
+        {
+            "word": "bind",
+            "meaning": "2. 결속시키다",
+            "sentence": "Shared memories {{bind}} the old friends tightly together.",
+            "ko": "함께한 추억들이 오래된 친구들을 단단히 결속시킨다.",
+            "forms": [
+                "bind",
+                "binds",
+                "bound",
+                "binding"
+            ]
+        },
+        {
+            "word": "grasp",
+            "meaning": "1. 꽉 잡다",
+            "sentence": "The baby {{grasped}} my finger tightly and smiled.",
+            "ko": "아기가 내 손가락을 꽉 잡고 미소 지었다.",
+            "forms": [
+                "grasp",
+                "grasps",
+                "grasped",
+                "grasping"
+            ]
+        },
+        {
+            "word": "grasp",
+            "meaning": "2. 완전히 이해하다",
+            "sentence": "He quickly {{grasped}} the main idea of the lesson.",
+            "ko": "그는 수업의 핵심 내용을 빠르게 이해했다.",
+            "forms": [
+                "grasp",
+                "grasps",
+                "grasped",
+                "grasping"
+            ]
+        },
+        {
+            "word": "grasp",
+            "meaning": "1. 움켜잡기",
+            "sentence": "Keep a firm {{grasp}} on the handle while climbing.",
+            "ko": "오르는 동안 손잡이를 단단히 움켜잡고 있으세요.",
+            "forms": [
+                "grasp",
+                "grasps"
+            ]
+        },
+        {
+            "word": "grasp",
+            "meaning": "2. 이해",
+            "sentence": "Her {{grasp}} of basic math is remarkably strong.",
+            "ko": "기초 수학에 대한 그녀의 이해도는 놀라울 정도로 탄탄하다.",
+            "forms": [
+                "grasp",
+                "grasps"
+            ]
+        },
+        {
+            "word": "elevate",
+            "meaning": "1. (들어) 올리다",
+            "sentence": "Please {{elevate}} your hurt ankle on a soft pillow.",
+            "ko": "다친 발목을 부드러운 베개 위에 들어 올려 주세요.",
+            "forms": [
+                "elevate",
+                "elevates",
+                "elevated",
+                "elevating"
+            ]
+        },
+        {
+            "word": "elevate",
+            "meaning": "증가시키다",
+            "sentence": "Regular exercise {{elevates}} your mood and energy levels.",
+            "ko": "규칙적인 운동은 기분과 에너지 수준을 높여 준다.",
+            "forms": [
+                "elevate",
+                "elevates",
+                "elevated",
+                "elevating"
+            ]
+        },
+        {
+            "word": "elevate",
+            "meaning": "2. 승진[승격]시키다",
+            "sentence": "The board {{elevated}} her to director last spring.",
+            "ko": "이사회는 지난봄 그녀를 이사로 승진시켰다.",
+            "forms": [
+                "elevate",
+                "elevates",
+                "elevated",
+                "elevating"
+            ]
+        },
+        {
+            "word": "hold down",
+            "meaning": "억제하다, 억누르다",
+            "sentence": "The store tries hard to {{hold down}} its food prices.",
+            "ko": "그 가게는 식료품 가격을 억제하기 위해 애쓰고 있다.",
+            "forms": [
+                "hold down",
+                "holds down",
+                "held down",
+                "holding down"
+            ]
+        },
+        {
+            "word": "let down",
+            "meaning": "1. 실망시키다",
+            "sentence": "I promised to help, so I won't {{let}} you {{down}}.",
+            "ko": "돕겠다고 약속했으니, 너를 실망시키지 않을 거야.",
+            "forms": [
+                "let down",
+                "lets down",
+                "letting down"
+            ]
+        },
+        {
+            "word": "let down",
+            "meaning": "2. 덜 성공적으로[효율적으로] 만들다",
+            "sentence": "Poor teamwork {{let down}} the otherwise great project last week.",
+            "ko": "지난주 부족한 팀워크가 그렇지 않았다면 훌륭했을 프로젝트를 망쳤다.",
+            "forms": [
+                "let down",
+                "lets down",
+                "letting down"
+            ]
+        },
+        {
+            "word": "look down on",
+            "meaning": "얕보다, 무시하다",
+            "sentence": "You should never {{look down on}} people who work differently.",
+            "ko": "다른 방식으로 일하는 사람들을 절대 얕보아서는 안 된다.",
+            "forms": [
+                "look down on",
+                "looks down on",
+                "looked down on",
+                "looking down on"
+            ]
+        },
+        {
+            "word": "put down",
+            "meaning": "1. (글을) 적다",
+            "sentence": "Please {{put down}} your phone number on this paper.",
+            "ko": "이 종이에 전화번호를 적어 주세요.",
+            "forms": [
+                "put down",
+                "puts down",
+                "putting down"
+            ]
+        },
+        {
+            "word": "put down",
+            "meaning": "2. (무력으로) 진압하다",
+            "sentence": "The army {{put down}} the rebellion in just three days.",
+            "ko": "군대는 단 사흘 만에 반란을 진압했다.",
+            "forms": [
+                "put down",
+                "puts down",
+                "putting down"
+            ]
+        },
+        {
+            "word": "put down",
+            "meaning": "3. (비용의 일부를) 지불하다",
+            "sentence": "They {{put down}} a deposit on their new apartment yesterday.",
+            "ko": "그들은 어제 새 아파트의 계약금을 지불했다.",
+            "forms": [
+                "put down",
+                "puts down",
+                "putting down"
+            ]
+        },
+        {
+            "word": "settle down",
+            "meaning": "1. 정착하다",
+            "sentence": "After traveling for years, they {{settled down}} in Seoul.",
+            "ko": "몇 년간 여행한 끝에 그들은 서울에 정착했다.",
+            "forms": [
+                "settle down",
+                "settles down",
+                "settled down",
+                "settling down"
+            ]
+        },
+        {
+            "word": "settle down",
+            "meaning": "2. 진정되다, 진정시키다",
+            "sentence": "The teacher asked the excited students to {{settle down}}.",
+            "ko": "선생님은 흥분한 학생들에게 진정해 달라고 부탁했다.",
+            "forms": [
+                "settle down",
+                "settles down",
+                "settled down",
+                "settling down"
+            ]
+        },
+        {
+            "word": "turn down",
+            "meaning": "1. (소리, 온도 등을) 낮추다",
+            "sentence": "Could you please {{turn down}} the TV volume a bit?",
+            "ko": "TV 소리를 조금만 낮춰 주실 수 있나요?",
+            "forms": [
+                "turn down",
+                "turns down",
+                "turned down",
+                "turning down"
+            ]
+        },
+        {
+            "word": "turn down",
+            "meaning": "2. 거절[거부]하다",
+            "sentence": "She {{turned down}} the job offer because it was too far.",
+            "ko": "그녀는 거리가 너무 멀어서 그 일자리 제안을 거절했다.",
+            "forms": [
+                "turn down",
+                "turns down",
+                "turned down",
+                "turning down"
+            ]
+        }
+    ]
+};
+/* ===== DATA END ===== */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const norm = s => s.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").replace(/[.,!?]+$/, "");
+const MARK = /\{\{(.+?)\}\}/g;
+const unitName = Object.keys(quizData)[0];
+const pool = quizData[unitName].filter(q => /\{\{.+?\}\}/.test(q.sentence));
+
+/* {{ }} 표시에서 정답을 만든다. 철자 두 가지는 {{a|b}} */
+const marks = q => [...q.sentence.matchAll(MARK)].map(m => m[1].split("|"));
+const answer = q => marks(q).map(m => m[0]).join(" ");
+const plain = q => q.sentence.replace(MARK, (_, w) => w.split("|")[0]);
+function accepted(q) {
+    let list = [""];
+    marks(q).forEach(alts => { list = list.flatMap(p => alts.map(a => (p + " " + a).trim())); });
+    if (marks(q).length > 1) { // pick me up처럼 사이 단어까지 써도 인정
+        const s = q.sentence;
+        list.push(s.slice(s.indexOf("{{"), s.lastIndexOf("}}") + 2).replace(MARK, (_, w) => w.split("|")[0]));
+    }
+    return list.map(norm);
+}
+/* 숙어는 단어마다 첫 글자를 보여 준다: k___ u_ w___ */
+function blankHtml(q) {
+    let first = true;
+    return esc(q.sentence).replace(MARK, (_, w) => `<span class="blank">` + w.split("|")[0].split(" ").map(x => {
+        const n = first ? (q.show || 1) : 1; first = false;
+        return x.slice(0, n) + "_".repeat(SHOW_LENGTH ? x.length - n : 5);
+    }).join("</span> <span class=\"blank\">") + "</span>");
+}
+
+let currentSet = [], idx = 0, results = [], studentName = "", deadline = 0, ticker = null;
+
+function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+function show(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+}
+
+function begin() {
+    studentName = $("student").value.trim();
+    if (!studentName) { $("student").placeholder = "이름을 먼저 입력하세요"; $("student").focus(); return; }
+    currentSet = shuffle([...pool]).slice(0, QUESTION_COUNT);
+    idx = 0; results = [];
+    show("quiz-screen");
+    showQ();
+}
+
+function showQ() {
+    const q = currentSet[idx];
+    $("en-text").innerHTML = blankHtml(q);
+    $("ko-text").textContent = q.ko;
+    $("progress").textContent = (idx + 1) + " / " + currentSet.length;
+    $("user-input").value = "";
+    $("user-input").focus();
+    deadline = Date.now() + TIME_LIMIT * 1000;
+    clearInterval(ticker);
+    ticker = setInterval(tick, 100);
+    tick();
+}
+
+function tick() {
+    const left = Math.max(0, deadline - Date.now());
+    $("timer-text").textContent = Math.ceil(left / 1000) + "초";
+    $("timer-bar").style.transform = `scaleX(${left / (TIME_LIMIT * 1000)})`;
+    $("timer").classList.toggle("low", left <= 10000);
+    if (left === 0) submit(true);
+}
+
+function submit(timeUp) {
+    const q = currentSet[idx], user = $("user-input").value.trim();
+    if (!user && !timeUp) return;
+    clearInterval(ticker);
+    const isCorrect = accepted(q).includes(norm(user));
+    results.push({ q, user, timeUp, isCorrect, formOnly: !isCorrect && (q.forms || []).map(norm).includes(norm(user)) });
+    idx++;
+    idx < currentSet.length ? showQ() : showResult();
+}
+
+const note = r => r.formOnly ? "단어는 맞지만 형태가 다름" : (r.timeUp ? "시간 초과" : "");
+
+function showResult() {
+    show("result-screen");
+    const right = results.filter(r => r.isCorrect).length;
+    $("res-student").textContent = studentName + " 학생";
+    $("final-score").textContent = `총 ${results.length}문제 중 ${right}문제 정답`;
+    $("wrong-list").innerHTML = results.filter(r => !r.isCorrect).map(r => `
+        <div class="wrong-item">
+            <div>${esc(r.q.sentence).replace(MARK, (_, w) => `<b class="correct-ans">${w.split("|")[0]}</b>`)}</div>
+            <div class="small">${esc(r.q.ko)}</div>
+            <div>정답: <b class="correct-ans">${esc(answer(r.q))}</b> | 입력: <b class="wrong-ans">${esc(r.user || "미입력")}</b>${note(r) ? ` (${note(r)})` : ""}</div>
+            <div class="small">${esc(r.q.word)}: ${esc(r.q.meaning)}</div>
+        </div>`).join("") || "<div style='padding:20px; text-align:center; color:var(--success-green); font-weight:bold;'>만점입니다!</div>";
+}
+
+function downloadResult() {
+    const right = results.filter(r => r.isCorrect).length;
+    let content = `학생명 : ${studentName}\n유닛명 : ${unitName}\n점  수 : ${results.length} 중 ${right}\n\n[오답 기록]\n`;
+    results.filter(r => !r.isCorrect).forEach((r, i) => {
+        content += `${i + 1}. 정답: ${answer(r.q)}, 내 입력: ${r.user || "미입력"}${note(r) ? ` (${note(r)})` : ""}\n   문장: ${plain(r.q)}\n   해석: ${r.q.ko}\n\n`;
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+    a.download = `결과_${studentName}_${unitName}.txt`;
+    a.click();
+}
+
+const onEnter = fn => e => { if (e.key === "Enter" && !e.isComposing && !e.repeat) { e.preventDefault(); fn(); } };
+$("start-btn").onclick = begin;
+$("student").addEventListener("keydown", onEnter(begin));
+$("next-btn").onclick = () => submit(false);
+$("user-input").addEventListener("keydown", onEnter(() => submit(false)));
+$("save-btn").onclick = downloadResult;
+$("back-btn").onclick = () => { location.href = BACK_URL; };
+document.title = $("start-title").textContent = $("unit-name").textContent = unitName;
+$("start-info").textContent = `${Math.min(QUESTION_COUNT, pool.length)}문제, 문제당 ${TIME_LIMIT}초입니다. 시간이 끝나면 쓴 데까지 제출됩니다.`;
+</script>
+</body>
+</html>
