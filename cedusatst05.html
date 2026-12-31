@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>어휘 문장제 시험</title>
+<style>
+:root { --main-purple: #5c5cf4; --bg-gray: #f0f2f5; --error-red: #d63031; --success-green: #1e8449; }
+* { box-sizing: border-box; }
+body { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: var(--bg-gray); color: #2d3436; color-scheme: light; margin: 0; display: flex; justify-content: center; padding: 20px; word-break: keep-all; }
+.container { background: white; width: 100%; max-width: 500px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); padding: 30px; text-align: center; align-self: flex-start; }
+.btn { width: 100%; border: none; border-radius: 12px; padding: 16px; font: inherit; font-weight: 700; cursor: pointer; color: white; margin-top: 10px; }
+.btn-purple { background: var(--main-purple); }
+.btn-gray { background: #636e72; }
+.btn:focus-visible { outline: 3px solid #2d3436; outline-offset: 2px; }
+.screen { display: none; } .active { display: block; }
+h2 { font-size: 24px; font-weight: 800; margin: 0 0 10px; }
+.info { color: #57606f; line-height: 1.6; margin: 0 0 20px; }
+input[type="text"] { width: 100%; padding: 15px; border: 2px solid #e0e0e0; border-radius: 12px; font: inherit; font-size: 17px; outline: none; }
+input[type="text"]:focus { border-color: var(--main-purple); }
+.header { display: flex; justify-content: space-between; gap: 12px; font-weight: 800; margin-bottom: 14px; font-size: 18px; }
+.header span:first-child { text-align: left; }
+.timer { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; font-weight: 800; }
+.track { flex: 1; height: 8px; border-radius: 4px; background: #e6e8ef; overflow: hidden; }
+#timer-bar { height: 100%; width: 100%; background: var(--main-purple); transform-origin: left; }
+#timer-text { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+.timer.low { color: var(--error-red); } .timer.low #timer-bar { background: var(--error-red); }
+.card { background: #f8f9fa; border-radius: 18px; padding: 26px; margin-bottom: 20px; line-height: 1.7; text-align: left; }
+.en { font-size: 20px; margin-bottom: 12px; font-weight: 500; }
+.ko-hint { font-size: 16px; color: var(--main-purple); font-weight: 600; }
+.blank { color: var(--main-purple); font-weight: 800; letter-spacing: 2px; white-space: nowrap; }
+.wrong-list { max-height: 380px; overflow-y: auto; text-align: left; border: 1px solid #e6e8ef; padding: 0 15px; border-radius: 12px; margin-bottom: 12px; }
+.wrong-item { border-bottom: 1px solid #eceef3; padding: 14px 0; font-size: 15px; line-height: 1.6; }
+.wrong-item:last-child { border-bottom: 0; }
+.small { font-size: 14px; color: #57606f; }
+.correct-ans { color: #0769b5; } .wrong-ans { color: var(--error-red); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+    <div id="start-screen" class="screen active">
+        <h2 id="start-title"></h2>
+        <p class="info" id="start-info"></p>
+        <input type="text" id="student" placeholder="학생 이름" aria-label="학생 이름" autocomplete="off">
+        <button class="btn btn-purple" id="start-btn">시험 시작</button>
+    </div>
+
+    <div id="quiz-screen" class="screen">
+        <div class="header"><span id="unit-name"></span><span id="progress"></span></div>
+        <div class="timer" id="timer"><div class="track"><div id="timer-bar"></div></div><span id="timer-text"></span></div>
+        <div class="card">
+            <div class="en" id="en-text"></div>
+            <div class="ko-hint" id="ko-text"></div>
+        </div>
+        <input type="text" id="user-input" placeholder="첫 글자까지 포함해 전체를 쓰세요" aria-label="정답" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button class="btn btn-purple" id="next-btn">제출</button>
+    </div>
+
+    <div id="result-screen" class="screen">
+        <h2>퀴즈 결과</h2>
+        <div id="res-student" style="font-weight:700; font-size:18px; margin-bottom:6px;"></div>
+        <div id="final-score" style="color:var(--main-purple); font-weight:800; font-size:20px; margin-bottom:20px;"></div>
+        <div style="text-align:left; font-weight:800; margin-bottom:10px;">틀린 문제 내역</div>
+        <div class="wrong-list" id="wrong-list"></div>
+        <div class="two">
+            <button class="btn btn-purple" id="save-btn">결과 저장</button>
+            <button class="btn btn-gray" id="back-btn">돌아가기</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ===== DATA START : 이 구간만 교체 ===== */
+const TIME_LIMIT = 30;            // 문제당 제한 시간(초)
+const QUESTION_COUNT = 40;        // 한 번에 출제할 문제 수
+const SHOW_LENGTH = true;         // true: 빈칸 길이 = 글자 수, false: 길이를 숨김
+const BACK_URL = "cedusatst.html"; // '돌아가기' 주소
+const quizData = { "어휘 문장제 시험": [
+    {"word": "entity", "meaning": "실재, 존재", "sentence": "Ancient people believed that the forest was a living {{entity}}.", "ko": "고대 사람들은 숲이 살아 있는 존재라고 믿었다.", "forms": ["entity", "entities"]},
+    {"word": "entity", "meaning": "실체, 독립체", "sentence": "The two companies merged last year, yet they operate as separate legal {{entities}}.", "ko": "두 회사는 작년에 합병했지만 별개의 법적 독립체로 운영된다.", "forms": ["entity", "entities"]},
+    {"word": "profile", "meaning": "개요(서)", "sentence": "The report includes a brief {{profile}} of the local economy.", "ko": "그 보고서에는 지역 경제에 대한 간략한 개요가 포함되어 있다.", "forms": ["profile", "profiles"]},
+    {"word": "profile", "meaning": "프로필, 인물 소개", "sentence": "The magazine published short {{profiles}} of five young scientists this month.", "ko": "그 잡지는 이번 달에 젊은 과학자 다섯 명의 짧은 인물 소개를 실었다.", "forms": ["profile", "profiles"]},
+    {"word": "profile", "meaning": "(얼굴의) 옆모습", "sentence": "The coin shows the queen's face in {{profile}}.", "ko": "그 동전에는 여왕의 얼굴 옆모습이 새겨져 있다.", "forms": ["profile", "profiles"]},
+    {"word": "profile", "meaning": "인지도, (대중의) 관심", "sentence": "The charity hopes to raise its public {{profile}} through the TV campaign.", "ko": "그 자선 단체는 TV 캠페인을 통해 대중적 인지도를 높이기를 희망한다.", "forms": ["profile", "profiles"]},
+    {"word": "paradigm", "meaning": "패러다임, (특정 시대의 지배적인) 사고의 틀", "sentence": "The discovery of DNA created a new {{paradigm}} in modern biology.", "ko": "DNA의 발견은 현대 생물학에 새로운 패러다임을 만들어 냈다.", "forms": ["paradigm", "paradigms"]},
+    {"word": "paradigm", "meaning": "전형적인 예[양식]", "sentence": "This small town is often cited as a {{paradigm}} of eco-friendly urban design.", "ko": "이 작은 마을은 친환경 도시 설계의 전형적인 예로 자주 인용된다.", "forms": ["paradigm", "paradigms"]},
+    {"word": "format", "meaning": "(전반적인) 구성 방식", "sentence": "The quiz show changed its {{format}} to include live audience voting.", "ko": "그 퀴즈 쇼는 생방송 방청객 투표를 포함하도록 구성 방식을 바꾸었다.", "forms": ["format", "formats"]},
+    {"word": "format", "meaning": "포맷을 만들다", "sentence": "He {{formatted}} the hard drive before selling his old laptop yesterday.", "ko": "그는 어제 낡은 노트북을 팔기 전에 하드 드라이브를 포맷했다.", "forms": ["format", "formats", "formatted", "formatting"]},
+    {"word": "upcoming", "meaning": "다가오는, 곧 있을", "sentence": "The team is training hard for the {{upcoming}} championship next month.", "ko": "그 팀은 다음 달에 다가오는 선수권 대회를 위해 열심히 훈련하고 있다.", "forms": ["upcoming"]},
+    {"word": "drawback", "meaning": "결점, 문제점", "sentence": "The main {{drawback}} of living downtown is the constant traffic noise.", "ko": "도심에 사는 것의 가장 큰 결점은 끊임없는 교통 소음이다.", "forms": ["drawback", "drawbacks"]},
+    {"word": "prone", "meaning": "~하기 쉬운, ~하는 경향이 있는", "sentence": "People who lack sleep are more {{prone}} to making simple mistakes.", "ko": "수면이 부족한 사람들은 단순한 실수를 하기 더 쉽다.", "forms": ["prone"]},
+    {"word": "inquiry / enquiry", "meaning": "질문, 문의", "sentence": "Our customer service team answers hundreds of {{inquiries|enquiries}} every single day.", "ko": "우리 고객 서비스 팀은 매일 수백 건의 문의에 답변한다.", "forms": ["inquiry", "inquiries", "enquiry", "enquiries"]},
+    {"word": "inquiry / enquiry", "meaning": "조사, 연구", "sentence": "The police launched an official {{inquiry|enquiry}} into the cause of the fire.", "ko": "경찰은 화재 원인에 대한 공식 조사를 시작했다.", "forms": ["inquiry", "inquiries", "enquiry", "enquiries"]},
+    {"word": "alternate", "meaning": "교대로 일어나다, 번갈아 (나오게) 하다", "sentence": "The weather {{alternated}} between heavy rain and bright sunshine all afternoon.", "ko": "오후 내내 폭우와 맑은 햇볕이 번갈아 나타났다.", "forms": ["alternate", "alternates", "alternated", "alternating"]},
+    {"word": "alternate", "meaning": "번갈아 나오는", "sentence": "The trash truck visits our neighborhood on {{alternate}} days.", "ko": "쓰레기 수거차는 격일로 우리 동네를 방문한다.", "forms": ["alternate"]},
+    {"word": "overlap", "meaning": "겹쳐지다", "sentence": "The roof tiles {{overlapped}} neatly so rainwater could not leak inside.", "ko": "빗물이 안으로 새지 않도록 지붕 기와들이 깔끔하게 겹쳐져 있었다.", "forms": ["overlap", "overlaps", "overlapped", "overlapping"]},
+    {"word": "overlap", "meaning": "중복되다, 공통되다", "sentence": "My history class and math class {{overlap}} by ten minutes on Mondays.", "ko": "월요일마다 내 역사 수업과 수학 수업은 10분 동안 겹친다.", "forms": ["overlap", "overlaps", "overlapped", "overlapping"]},
+    {"word": "overlap", "meaning": "겹침", "sentence": "There is a small {{overlap}} between the two fabric panels at the seam.", "ko": "솔기 부분에 두 천 조각 사이의 작은 겹침이 있다.", "forms": ["overlap", "overlaps"]},
+    {"word": "overlap", "meaning": "중복", "sentence": "We should avoid any {{overlap}} in duties between the two departments.", "ko": "우리는 두 부서 간의 업무 중복을 피해야 한다.", "forms": ["overlap", "overlaps"]},
+    {"word": "lessen", "meaning": "(크기, 양 등이) 줄다, 줄이다", "sentence": "Regular stretching exercises can {{lessen}} the risk of back injury.", "ko": "규칙적인 스트레칭 운동은 허리 부상의 위험을 줄일 수 있다.", "forms": ["lessen", "lessens", "lessened", "lessening"]},
+    {"word": "terminal", "meaning": "(질병 등이) 말기의", "sentence": "The hospice provides comfort and care for patients with {{terminal}} cancer.", "ko": "그 호스피스는 말기 암 환자들에게 편안함과 돌봄을 제공한다.", "forms": ["terminal"]},
+    {"word": "terminal", "meaning": "끝의", "sentence": "The plant grows its brightest flowers at the {{terminal}} tip of each branch.", "ko": "그 식물은 각 가지의 끝부분에 가장 밝은 꽃을 피운다.", "forms": ["terminal"]},
+    {"word": "terminal", "meaning": "터미널, 종점", "sentence": "Our flight to Tokyo departs from {{Terminal}} 2 at nine o'clock.", "ko": "우리의 도쿄행 비행기는 9시에 제2터미널에서 출발한다.", "forms": ["terminal", "terminals"]},
+    {"word": "collision", "meaning": "충돌, 부딪침", "sentence": "Two buses were damaged in a head-on {{collision}} on the icy highway.", "ko": "빙판길 고속도로에서 발생한 정면충돌로 버스 두 대가 파손되었다.", "forms": ["collision", "collisions"]},
+    {"word": "converge", "meaning": "모여들다, 집중되다", "sentence": "Thousands of music fans are {{converging}} on the park for tonight's concert.", "ko": "수천 명의 음악 팬들이 오늘 밤 콘서트를 위해 공원으로 모여들고 있다.", "forms": ["converge", "converges", "converged", "converging"]},
+    {"word": "converge", "meaning": "(생각 등이) 수렴되다", "sentence": "After hours of debate, our different opinions finally {{converged}} on one solution.", "ko": "몇 시간의 토론 끝에 우리의 서로 다른 의견은 마침내 하나의 해결책으로 수렴되었다.", "forms": ["converge", "converges", "converged", "converging"]},
+    {"word": "potent", "meaning": "강력한, 효과적인", "sentence": "This new painkiller is very {{potent}}, so take only one pill.", "ko": "이 새 진통제는 매우 강력하니 한 알만 복용하세요.", "forms": ["potent"]},
+    {"word": "optimal", "meaning": "최선의, 최적의", "sentence": "Keep the greenhouse at twenty degrees for {{optimal}} plant growth.", "ko": "최적의 식물 성장을 위해 온실을 20도로 유지하세요.", "forms": ["optimal"]},
+    {"word": "discard", "meaning": "폐기하다, 버리다", "sentence": "She {{discarded}} all the broken toys before moving to a new house.", "ko": "그녀는 새집으로 이사하기 전에 망가진 장난감을 모두 버렸다.", "forms": ["discard", "discards", "discarded", "discarding"]},
+    {"word": "magnify", "meaning": "확대하다", "sentence": "A microscope {{magnifies}} tiny cells so that we can see them clearly.", "ko": "현미경은 우리가 뚜렷하게 볼 수 있도록 아주 작은 세포를 확대한다.", "forms": ["magnify", "magnifies", "magnified", "magnifying"]},
+    {"word": "magnify", "meaning": "(중요성, 심각성을) 과장하다", "sentence": "Social media often {{magnifies}} minor rumors into major scandals these days.", "ko": "요즘 소셜 미디어는 사소한 소문을 큰 스캔들로 종종 과장한다.", "forms": ["magnify", "magnifies", "magnified", "magnifying"]},
+    {"word": "prosper", "meaning": "번영하다, 번성하다", "sentence": "The small fishing village {{prospered}} after the new harbor opened in 1990.", "ko": "그 작은 어촌 마을은 1990년에 새 항구가 열린 뒤 번영했다.", "forms": ["prosper", "prospers", "prospered", "prospering"]},
+    {"word": "incident", "meaning": "(특히 좋지 않은) 일, 사건", "sentence": "The airline apologized for the unpleasant {{incident}} involving lost luggage.", "ko": "그 항공사는 수하물 분실과 관련된 불쾌한 사건에 대해 사과했다.", "forms": ["incident", "incidents"]},
+    {"word": "orient", "meaning": "지향하게 하다", "sentence": "The school {{orients}} its curriculum toward practical job skills these days.", "ko": "그 학교는 요즘 교육과정을 실용적인 직무 기술로 지향하게 한다.", "forms": ["orient", "orients", "oriented", "orienting"]},
+    {"word": "orient", "meaning": "(특정 목적에) 맞추다", "sentence": "The new software is {{oriented}} specifically to the needs of small businesses.", "ko": "그 새 소프트웨어는 소규모 사업체의 필요에 특별히 맞추어져 있다.", "forms": ["orient", "orients", "oriented", "orienting"]},
+    {"word": "orient", "meaning": "동양", "sentence": "Marco Polo wrote a famous book about his travels to the {{Orient}}.", "ko": "마르코 폴로는 동양으로 떠난 자신의 여행에 대한 유명한 책을 썼다.", "forms": ["orient"]},
+    {"word": "detach", "meaning": "분리하다, 떼어내다", "sentence": "Please {{detach}} the bottom slip and mail it with your payment.", "ko": "아래쪽 전표를 떼어내어 결제 대금과 함께 우편으로 보내 주세요.", "forms": ["detach", "detaches", "detached", "detaching"]},
+    {"word": "parallel", "meaning": "(선이) 평행한", "sentence": "Railroad tracks consist of two {{parallel}} steel rails that never meet.", "ko": "기차 선로는 결코 만나지 않는 두 개의 평행한 강철 레일로 이루어져 있다.", "forms": ["parallel"]},
+    {"word": "parallel", "meaning": "(둘 이상의 일이) 유사한, 병행하는", "sentence": "The two brothers followed {{parallel}} careers as doctors in different cities.", "ko": "두 형제는 서로 다른 도시에서 의사로서 유사한 경력을 걸었다.", "forms": ["parallel"]},
+    {"word": "parallel", "meaning": "평행선", "sentence": "On a globe, lines of latitude are drawn as {{parallels}} to the equator.", "ko": "지구본에서 위선은 적도에 대한 평행선으로 그려진다.", "forms": ["parallel", "parallels"]},
+    {"word": "parallel", "meaning": "유사[병행]하다", "sentence": "The rise in home prices {{paralleled}} the rapid growth of the local economy.", "ko": "집값 상승은 지역 경제의 빠른 성장과 병행했다.", "forms": ["parallel", "parallels", "paralleled", "paralleling"]},
+    {"word": "crude", "meaning": "원래 그대로의, 가공[정제]되지 않은", "sentence": "The tanker carries millions of barrels of {{crude}} oil across the ocean.", "ko": "그 유조선은 바다를 건너 수백만 배럴의 원유를 운반한다.", "forms": ["crude", "cruder", "crudest"]},
+    {"word": "crude", "meaning": "대충의", "sentence": "He drew a {{crude}} map on a napkin to show me the way.", "ko": "그는 나에게 길을 알려 주려고 냅킨에 대충의 지도를 그렸다.", "forms": ["crude", "cruder", "crudest"]},
+    {"word": "crude", "meaning": "대충 만든", "sentence": "The survivors built a {{crude}} shelter out of fallen branches and leaves.", "ko": "생존자들은 떨어진 나뭇가지와 잎으로 대충 만든 대피소를 지었다.", "forms": ["crude", "cruder", "crudest"]},
+    {"word": "deplete", "meaning": "대폭 감소시키다", "sentence": "Years of overfishing have severely {{depleted}} fish stocks in the bay.", "ko": "수년간의 남획이 그 만의 어족 자원을 대폭 감소시켰다.", "forms": ["deplete", "depletes", "depleted", "depleting"]},
+    {"word": "deplete", "meaning": "고갈시키다", "sentence": "The long drought completely {{depleted}} the village's underground water supply.", "ko": "긴 가뭄은 그 마을의 지하수 공급을 완전히 고갈시켰다.", "forms": ["deplete", "depletes", "depleted", "depleting"]},
+    {"word": "absurd", "meaning": "터무니없는", "sentence": "Charging fifty dollars for a single cup of coffee is completely {{absurd}}.", "ko": "커피 한 잔에 50달러를 받는 것은 완전히 터무니없다.", "forms": ["absurd"]},
+    {"word": "absurd", "meaning": "어리석은", "sentence": "It would be {{absurd}} to go swimming during a heavy thunderstorm.", "ko": "심한 뇌우가 치는 동안 수영하러 가는 것은 어리석은 일일 것이다.", "forms": ["absurd"]},
+    {"word": "strengthen", "meaning": "강화하다, 강화되다", "sentence": "Daily swimming has {{strengthened}} his shoulder muscles over the past year.", "ko": "매일 수영을 한 덕분에 지난 1년 동안 그의 어깨 근육이 강화되었다.", "forms": ["strengthen", "strengthens", "strengthened", "strengthening"]},
+    {"word": "spatial", "meaning": "공간의, 공간적인", "sentence": "Playing with building blocks helps young children develop {{spatial}} awareness.", "ko": "블록을 가지고 노는 것은 어린아이들이 공간 지각 능력을 기르는 데 도움이 된다.", "forms": ["spatial"]},
+    {"word": "entail", "meaning": "수반하다, (~을) 필요로 하다", "sentence": "Repairing the old bridge will {{entail}} months of work and high costs.", "ko": "그 낡은 다리를 수리하는 것은 몇 달의 작업과 높은 비용을 수반할 것이다.", "forms": ["entail", "entails", "entailed", "entailing"]},
+    {"word": "repetitive", "meaning": "반복적인", "sentence": "Checking the same numbers all day became a boring, {{repetitive}} task.", "ko": "하루 종일 같은 숫자를 확인하는 것은 지루하고 반복적인 일이 되었다.", "forms": ["repetitive"]},
+    {"word": "deadline", "meaning": "마감 기한[시간]", "sentence": "We must finish the group project before the Friday {{deadline}}.", "ko": "우리는 금요일 마감 기한 전에 조별 과제를 끝내야 한다.", "forms": ["deadline", "deadlines"]},
+    {"word": "concise", "meaning": "간결한", "sentence": "Please keep your summary {{concise}} and limit it to three sentences.", "ko": "요약을 간결하게 유지하고 세 문장으로 제한해 주세요.", "forms": ["concise"]},
+    {"word": "concise", "meaning": "(책이) 축약된", "sentence": "She bought a {{concise}} dictionary that fits easily into her coat pocket.", "ko": "그녀는 코트 주머니에 쏙 들어가는 축약된 사전을 샀다.", "forms": ["concise"]},
+    {"word": "incredible", "meaning": "믿을 수 없는, 놀라운", "sentence": "The gymnast performed an {{incredible}} flip that amazed the entire crowd.", "ko": "그 체조 선수는 온 관중을 놀라게 한 믿을 수 없는 공중제비를 선보였다.", "forms": ["incredible"]},
+    {"word": "ongoing", "meaning": "계속 진행 중인", "sentence": "The police cannot share details about an {{ongoing}} investigation.", "ko": "경찰은 계속 진행 중인 수사에 대한 세부 사항을 공유할 수 없다.", "forms": ["ongoing"]},
+    {"word": "readily", "meaning": "손쉽게", "sentence": "Fresh fruit and vegetables are {{readily}} available at the local market.", "ko": "신선한 과일과 채소는 지역 시장에서 손쉽게 구할 수 있다.", "forms": ["readily"]},
+    {"word": "readily", "meaning": "기꺼이, 선뜻", "sentence": "When I asked for help, my neighbor {{readily}} agreed to lend his ladder.", "ko": "내가 도움을 청하자 이웃은 기꺼이 사다리를 빌려주겠다고 동의했다.", "forms": ["readily"]},
+    {"word": "do away with", "meaning": "없애다", "sentence": "The office plans to {{do away with}} paper cups to reduce waste.", "ko": "그 사무실은 쓰레기를 줄이기 위해 종이컵을 없앨 계획이다.", "forms": ["do away with", "does away with", "did away with", "done away with", "doing away with"]},
+    {"word": "do away with", "meaning": "폐지하다", "sentence": "The school {{did away with}} the strict uniform policy last spring.", "ko": "그 학교는 지난봄에 엄격한 교복 규정을 폐지했다.", "forms": ["do away with", "does away with", "did away with", "done away with", "doing away with"]},
+    {"word": "give away", "meaning": "주다", "sentence": "The bakery is {{giving away}} free cookies to every customer today.", "ko": "그 빵집은 오늘 모든 손님에게 무료 쿠키를 주고 있다.", "forms": ["give away", "gives away", "gave away", "given away", "giving away"]},
+    {"word": "give away", "meaning": "기부하다", "sentence": "The billionaire {{gave away}} most of his fortune to local charities last year.", "ko": "그 억만장자는 작년에 자신의 재산 대부분을 지역 자선 단체에 기부했다.", "forms": ["give away", "gives away", "gave away", "given away", "giving away"]},
+    {"word": "give away", "meaning": "(비밀을) 누설하다", "sentence": "Please don't {{give away}} the ending of the movie before I watch it.", "ko": "내가 영화를 보기 전에 결말을 누설하지 말아 주세요.", "forms": ["give away", "gives away", "gave away", "given away", "giving away"]},
+    {"word": "pass away", "meaning": "사망하다, 돌아가시다", "sentence": "My grandfather peacefully {{passed away}} in his sleep at the age of ninety.", "ko": "나의 할아버지는 90세의 나이로 주무시다가 평온하게 돌아가셨다.", "forms": ["pass away", "passes away", "passed away", "passing away"]},
+    {"word": "take away", "meaning": "제거하다, 치우다", "sentence": "The waiter quickly {{took away}} our empty plates after dinner.", "ko": "웨이터는 저녁 식사 후 우리의 빈 접시들을 재빨리 치웠다.", "forms": ["take away", "takes away", "took away", "taken away", "taking away"]},
+    {"word": "take away", "meaning": "줄이다", "sentence": "This warm bath will {{take away}} some of the pain in your knees.", "ko": "이 따뜻한 목욕은 당신 무릎의 통증을 어느 정도 줄여 줄 것이다.", "forms": ["take away", "takes away", "took away", "taken away", "taking away"]},
+    {"word": "turn away", "meaning": "돌려보내다", "sentence": "The theater was full, so the staff {{turned away}} latecomers at the door.", "ko": "극장이 꽉 차서 직원들은 늦게 온 사람들을 입구에서 돌려보냈다.", "forms": ["turn away", "turns away", "turned away", "turning away"]},
+    {"word": "turn away", "meaning": "거부하다, 외면하다", "sentence": "We should never {{turn away}} from neighbors who urgently need our help.", "ko": "우리는 우리의 도움이 절실히 필요한 이웃을 결코 외면해서는 안 된다.", "forms": ["turn away", "turns away", "turned away", "turning away"]}
+] };
+/* ===== DATA END ===== */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const norm = s => s.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").replace(/[.,!?]+$/, "");
+const MARK = /\{\{(.+?)\}\}/g;
+const unitName = Object.keys(quizData)[0];
+const pool = quizData[unitName].filter(q => /\{\{.+?\}\}/.test(q.sentence));
+
+/* {{ }} 표시에서 정답을 만든다. 철자 두 가지는 {{a|b}} */
+const marks = q => [...q.sentence.matchAll(MARK)].map(m => m[1].split("|"));
+const answer = q => marks(q).map(m => m[0]).join(" ");
+const plain = q => q.sentence.replace(MARK, (_, w) => w.split("|")[0]);
+function accepted(q) {
+    let list = [""];
+    marks(q).forEach(alts => { list = list.flatMap(p => alts.map(a => (p + " " + a).trim())); });
+    if (marks(q).length > 1) { // pick me up처럼 사이 단어까지 써도 인정
+        const s = q.sentence;
+        list.push(s.slice(s.indexOf("{{"), s.lastIndexOf("}}") + 2).replace(MARK, (_, w) => w.split("|")[0]));
+    }
+    return list.map(norm);
+}
+/* 숙어는 단어마다 첫 글자를 보여 준다: k___ u_ w___ */
+function blankHtml(q) {
+    let first = true;
+    return esc(q.sentence).replace(MARK, (_, w) => `<span class="blank">` + w.split("|")[0].split(" ").map(x => {
+        const n = first ? (q.show || 1) : 1; first = false;
+        return x.slice(0, n) + "_".repeat(SHOW_LENGTH ? x.length - n : 5);
+    }).join("</span> <span class="blank">") + "</span>");
+}
+
+let currentSet = [], idx = 0, results = [], studentName = "", deadline = 0, ticker = null;
+
+function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+function show(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+}
+
+function begin() {
+    studentName = $("student").value.trim();
+    if (!studentName) { $("student").placeholder = "이름을 먼저 입력하세요"; $("student").focus(); return; }
+    currentSet = shuffle([...pool]).slice(0, QUESTION_COUNT);
+    idx = 0; results = [];
+    show("quiz-screen");
+    showQ();
+}
+
+function showQ() {
+    const q = currentSet[idx];
+    $("en-text").innerHTML = blankHtml(q);
+    $("ko-text").textContent = q.ko;
+    $("progress").textContent = (idx + 1) + " / " + currentSet.length;
+    $("user-input").value = "";
+    $("user-input").focus();
+    deadline = Date.now() + TIME_LIMIT * 1000;
+    clearInterval(ticker);
+    ticker = setInterval(tick, 100);
+    tick();
+}
+
+function tick() {
+    const left = Math.max(0, deadline - Date.now());
+    $("timer-text").textContent = Math.ceil(left / 1000) + "초";
+    $("timer-bar").style.transform = `scaleX(${left / (TIME_LIMIT * 1000)})`;
+    $("timer").classList.toggle("low", left <= 10000);
+    if (left === 0) submit(true);
+}
+
+function submit(timeUp) {
+    const q = currentSet[idx], user = $("user-input").value.trim();
+    if (!user && !timeUp) return;
+    clearInterval(ticker);
+    const isCorrect = accepted(q).includes(norm(user));
+    results.push({ q, user, timeUp, isCorrect, formOnly: !isCorrect && (q.forms || []).map(norm).includes(norm(user)) });
+    idx++;
+    idx < currentSet.length ? showQ() : showResult();
+}
+
+const note = r => r.formOnly ? "단어는 맞지만 형태가 다름" : (r.timeUp ? "시간 초과" : "");
+
+function showResult() {
+    show("result-screen");
+    const right = results.filter(r => r.isCorrect).length;
+    $("res-student").textContent = studentName + " 학생";
+    $("final-score").textContent = `총 ${results.length}문제 중 ${right}문제 정답`;
+    $("wrong-list").innerHTML = results.filter(r => !r.isCorrect).map(r => `
+        <div class="wrong-item">
+            <div>${esc(r.q.sentence).replace(MARK, (_, w) => `<b class="correct-ans">${w.split("|")[0]}</b>`)}</div>
+            <div class="small">${esc(r.q.ko)}</div>
+            <div>정답: <b class="correct-ans">${esc(answer(r.q))}</b> | 입력: <b class="wrong-ans">${esc(r.user || "미입력")}</b>${note(r) ? ` (${note(r)})` : ""}</div>
+            <div class="small">${esc(r.q.word)}: ${esc(r.q.meaning)}</div>
+        </div>`).join("") || "<div style='padding:20px; text-align:center; color:var(--success-green); font-weight:bold;'>만점입니다!</div>";
+}
+
+function downloadResult() {
+    const right = results.filter(r => r.isCorrect).length;
+    let content = `학생명 : ${studentName}\n유닛명 : ${unitName}\n점  수 : ${results.length} 중 ${right}\n\n[오답 기록]\n`;
+    results.filter(r => !r.isCorrect).forEach((r, i) => {
+        content += `${i + 1}. 정답: ${answer(r.q)}, 내 입력: ${r.user || "미입력"}${note(r) ? ` (${note(r)})` : ""}\n   문장: ${plain(r.q)}\n   해석: ${r.q.ko}\n\n`;
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+    a.download = `결과_${studentName}_${unitName}.txt`;
+    a.click();
+}
+
+const onEnter = fn => e => { if (e.key === "Enter" && !e.isComposing && !e.repeat) { e.preventDefault(); fn(); } };
+$("start-btn").onclick = begin;
+$("student").addEventListener("keydown", onEnter(begin));
+$("next-btn").onclick = () => submit(false);
+$("user-input").addEventListener("keydown", onEnter(() => submit(false)));
+$("save-btn").onclick = downloadResult;
+$("back-btn").onclick = () => { location.href = BACK_URL; };
+document.title = $("start-title").textContent = $("unit-name").textContent = unitName;
+$("start-info").textContent = `${Math.min(QUESTION_COUNT, pool.length)}문제, 문제당 ${TIME_LIMIT}초입니다. 시간이 끝나면 쓴 데까지 제출됩니다.`;
+</script>
+</body>
+</html>
